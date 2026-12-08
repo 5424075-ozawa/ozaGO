@@ -26,6 +26,29 @@ app.get('/api/health', async (_request, response) => {
   }
 });
 
+app.get('/api/map', async (_request, response) => {
+  response.set('Cache-Control', 'no-store');
+  try {
+    const { rows: [map] } = await pool.query(`
+      SELECT
+        (SELECT COALESCE(json_agg(j ORDER BY j.id), '[]'::json)
+         FROM (
+           SELECT id, code, ST_X(point) AS x, ST_Y(point) AS y
+           FROM ozago.junctions
+         ) AS j) AS junctions,
+        (SELECT COALESCE(json_agg(r ORDER BY r.id), '[]'::json)
+         FROM (
+           SELECT id, start_id, end_id, length_m
+           FROM ozago.road_geometry WHERE retired_at IS NULL
+         ) AS r) AS roads
+    `);
+    response.json(map);
+  } catch (error) {
+    console.error('Map query failed:', error.code || error.name);
+    response.status(503).json({ message: '道路データを取得できませんでした。' });
+  }
+});
+
 const port = Number(process.env.API_PORT || 3001);
 app.listen(port, '127.0.0.1', () => {
   console.log(`ozaGO API: http://127.0.0.1:${port}`);

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import RoadMap from './RoadMap.jsx';
 import './style.css';
 
 function App() {
@@ -38,6 +39,7 @@ function App() {
   return (
     <main>
       <h1>ozaGO</h1>
+      <RoadMap />
       <section aria-labelledby="connection-heading">
         <h2 id="connection-heading">データベース接続</h2>
         <p role="status">{result.message}</p>
