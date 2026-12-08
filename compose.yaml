@@ -1,0 +1,20 @@
+name: ozago
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: ozago
+      POSTGRES_USER: ozago
+      POSTGRES_PASSWORD: ozago_local
+    ports:
+      - "127.0.0.1:${OZAGO_DB_PORT:-55433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ozago", "-d", "ozago"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  db-data:
