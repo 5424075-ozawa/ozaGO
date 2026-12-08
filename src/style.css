@@ -1,0 +1,51 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #172f2a;
+  background: #eff5f1;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+h1 {
+  margin: 0 0 1.5rem;
+  font-size: 2.5rem;
+}
+
+section {
+  padding: 1.5rem;
+  background: white;
+  border: 1px solid #cbdcd2;
+  border-radius: 1rem;
+}
+
+h2 {
+  margin-top: 0;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+}
+
+dd {
+  margin: 0;
+}
+
+button {
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #145649;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
