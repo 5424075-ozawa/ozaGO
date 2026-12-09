@@ -11,12 +11,15 @@ docker compose up -d --wait
 npm install
 ```
 
-新しいDBでは、以下の3本で道路テーブルと配車デモ用の道路網を作ります。以前の仮想道路を登録済みなら、A〜Eがあることを確認して `06_town_network.sql` を適用します。
+新しいDBでは、次のSQLを順に適用して道路網を作ります。既存DBでは、まだ適用していないSQLから実行します。
 
 ```sh
 docker compose exec -T db psql -X -U ozago -d ozago < db/01_map.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/02_demo_roads.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/06_town_network.sql
+docker compose exec -T db psql -X -U ozago -d ozago < db/07_outer_districts.sql
+docker compose exec -T db psql -X -U ozago -d ozago < db/08_neighborhood_streets.sql
+docker compose exec -T db psql -X -U ozago -d ozago < db/09_arterial_blocks.sql
 ```
 
 別々のターミナルで `npm run dev:api` と `npm run dev` を実行します。ブラウザで [http://127.0.0.1:5173](http://127.0.0.1:5173) を開き、データベース接続が「接続済み」と表示されることを確認します。
