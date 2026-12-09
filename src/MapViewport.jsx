@@ -4,7 +4,7 @@ const initialView = { x: 0, y: 0, scale: 1 };
 
 function gesture(points) {
   const [first, second] = points.values();
-  if (!second) return { ...first, distance: 0 };
+  if (!second) return { x: first.x, y: first.y, distance: 0 };
   return {
     x: (first.x + second.x) / 2,
     y: (first.y + second.y) / 2,
@@ -15,9 +15,11 @@ function gesture(points) {
 export default function MapViewport({ width, height, label, children, overlay }) {
   const svg = useRef(null);
   const pointers = useRef(new Map());
+  const dragStart = useRef(null);
   const [view, setView] = useState(initialView);
 
   function moveView(previous, next, factor) {
+    if (![previous.x, previous.y, next.x, next.y, factor].every(Number.isFinite)) return;
     setView((current) => {
       const scale = Math.min(16, Math.max(1, current.scale * factor));
       const ratio = scale / current.scale;
@@ -50,11 +52,17 @@ export default function MapViewport({ width, height, label, children, overlay })
     if (event.button !== 0 || pointers.current.size >= 2) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, svgPoint(event.currentTarget, event));
+    dragStart.current = pointers.current.size === 1
+      ? { x: event.clientX, y: event.clientY }
+      : null;
   }
 
   function drag(event) {
     const points = pointers.current;
     if (!points.has(event.pointerId)) return;
+    const start = dragStart.current;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4) return;
+    dragStart.current = null;
     const previous = gesture(points);
     points.set(event.pointerId, svgPoint(event.currentTarget, event));
     const next = gesture(points);
@@ -63,6 +71,7 @@ export default function MapViewport({ width, height, label, children, overlay })
 
   function endDrag(event) {
     pointers.current.delete(event.pointerId);
+    if (!pointers.current.size) dragStart.current = null;
   }
 
   function zoom(factor) {

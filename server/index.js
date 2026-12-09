@@ -1,5 +1,6 @@
 import express from 'express';
 import pg from 'pg';
+import { startDemoVehicles } from './vehicle-motion.js';
 
 const app = express();
 const pool = new pg.Pool({
@@ -11,6 +12,34 @@ const pool = new pg.Pool({
 
 pool.on('error', (error) => {
   console.error('PostgreSQL pool error:', error.code || error.name);
+});
+
+async function readVehicles() {
+  const { rows: [positionTable] } = await pool.query(
+    "SELECT to_regclass('ozago.vehicle_positions') IS NOT NULL AS ready",
+  );
+  if (!positionTable.ready) return [];
+
+  const { rows } = await pool.query(`
+    SELECT v.id, v.code, p.road_id, p.position::double precision AS position,
+           p.direction, p.state, ST_X(p.point) AS x, ST_Y(p.point) AS y
+    FROM ozago.vehicle_positions AS p
+    JOIN ozago.vehicles AS v ON v.id = p.vehicle_id
+    JOIN ozago.roads AS r ON r.id = p.road_id
+    WHERE v.enabled AND r.retired_at IS NULL
+    ORDER BY v.id
+  `);
+  return rows;
+}
+
+app.get('/api/vehicles', async (_request, response) => {
+  response.set('Cache-Control', 'no-store');
+  try {
+    response.json({ vehicles: await readVehicles() });
+  } catch (error) {
+    console.error('Vehicle query failed:', error.code || error.name);
+    response.status(503).json({ message: '車両位置を取得できませんでした。' });
+  }
 });
 
 app.get('/api/health', async (_request, response) => {
@@ -49,21 +78,7 @@ app.get('/api/map', async (_request, response) => {
            WHERE g.retired_at IS NULL
          ) AS r) AS roads
     `);
-    const { rows: [positionTable] } = await pool.query(
-      "SELECT to_regclass('ozago.vehicle_positions') IS NOT NULL AS ready",
-    );
-    const vehicles = positionTable.ready
-      ? (await pool.query(`
-        SELECT v.id, v.code, p.road_id, p.position::double precision AS position,
-               p.direction, p.state, ST_X(p.point) AS x, ST_Y(p.point) AS y
-        FROM ozago.vehicle_positions AS p
-        JOIN ozago.vehicles AS v ON v.id = p.vehicle_id
-        JOIN ozago.roads AS r ON r.id = p.road_id
-        WHERE v.enabled AND r.retired_at IS NULL
-        ORDER BY v.id
-      `)).rows
-      : [];
-    response.json({ ...map, vehicles });
+    response.json({ ...map, vehicles: await readVehicles() });
   } catch (error) {
     console.error('Map query failed:', error.code || error.name);
     response.status(503).json({ message: '道路データを取得できませんでした。' });
@@ -71,6 +86,7 @@ app.get('/api/map', async (_request, response) => {
 });
 
 const port = Number(process.env.API_PORT || 3001);
-app.listen(port, '127.0.0.1', () => {
+const server = app.listen(port, '127.0.0.1', () => {
   console.log(`ozaGO API: http://127.0.0.1:${port}`);
+  server.once('close', startDemoVehicles(pool));
 });

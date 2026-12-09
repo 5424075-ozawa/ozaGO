@@ -8,6 +8,8 @@ const padding = 36;
 export default function RoadMap() {
   const [map, setMap] = useState(null);
   const [error, setError] = useState('');
+  const [vehicleError, setVehicleError] = useState(false);
+  const mapReady = map !== null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,10 +30,39 @@ export default function RoadMap() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (!mapReady) return;
+    const controller = new AbortController();
+    let timer;
+
+    async function refreshVehicles() {
+      try {
+        const response = await fetch('/api/vehicles', { signal: controller.signal });
+        if (!response.ok) throw new Error('Vehicle positions unavailable');
+        const { vehicles } = await response.json();
+        if (!controller.signal.aborted) {
+          setMap((current) => ({ ...current, vehicles }));
+          setVehicleError(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) setVehicleError(true);
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refreshVehicles, 500);
+      }
+    }
+
+    timer = setTimeout(refreshVehicles, 500);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [mapReady]);
+
   return (
     <section aria-labelledby="map-heading">
       <h2 id="map-heading">道路地図</h2>
       {error && <p role="status">{error}</p>}
+      {vehicleError && <p role="status">車両位置の更新を待っています。</p>}
       {!error && !map && <p role="status">読み込み中…</p>}
       {map && <MapDrawing {...map} />}
     </section>
