@@ -9,7 +9,7 @@ body {
 }
 
 main {
-  max-width: 36rem;
+  max-width: 76rem;
   margin: 0 auto;
   padding: 3rem 1.25rem;
 }
@@ -54,27 +54,66 @@ section + section {
   margin-top: 1rem;
 }
 
+.map-viewport {
+  position: relative;
+}
+
+.map-controls {
+  position: absolute;
+  right: 0.5rem;
+  top: 0.5rem;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.map-controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .road-map {
   display: block;
   width: 100%;
   height: auto;
   border-radius: 0.5rem;
   background: #eff5f1;
+  cursor: grab;
+  touch-action: none;
 }
 
-.road-map line {
-  stroke: #145649;
+.road-map:active {
+  cursor: grabbing;
+}
+
+.road-map path {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.road-local-outline {
+  stroke: #94a4a0;
+  stroke-width: 3;
+}
+
+.road-local {
+  stroke: #fff;
+  stroke-width: 1.6;
+}
+
+.road-arterial-outline {
+  stroke: #b28b43;
   stroke-width: 5;
+}
+
+.road-arterial {
+  stroke: #ffe2a6;
+  stroke-width: 3.4;
 }
 
 .road-map circle {
   fill: white;
   stroke: #145649;
-  stroke-width: 3;
-}
-
-.road-map text {
-  fill: #172f2a;
-  font-size: 16px;
-  text-anchor: middle;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }

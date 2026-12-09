@@ -1,38 +1,51 @@
 import React, { useEffect, useState } from 'react';
+import MapViewport from './MapViewport.jsx';
 
-const width = 560;
-const height = 260;
+const width = 960;
+const height = 560;
 const padding = 36;
 
 export default function RoadMap() {
   const [map, setMap] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState('');
+  const source = new URLSearchParams(window.location.search).get('source');
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/map', { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error('Map unavailable');
-        return response.json();
+    setMap(null);
+    setError('');
+    const path = source === 'osm' ? '/api/map?source=osm' : '/api/map';
+    fetch(path, { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message);
+        return data;
       })
       .then(setMap)
       .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!controller.signal.aborted) {
+          setError(source === 'osm'
+            ? '日本大学文理学部周辺の道路を読み込めませんでした。OSMの取り込みとDB接続を確認してください。'
+            : '道路データを取得できませんでした。');
+        }
       });
     return () => controller.abort();
-  }, []);
+  }, [source]);
 
   return (
     <section aria-labelledby="map-heading">
       <h2 id="map-heading">道路地図</h2>
-      {failed && <p role="status">道路データを取得できませんでした。</p>}
-      {!failed && !map && <p role="status">読み込み中…</p>}
-      {map && <MapDrawing {...map} />}
+      {error && <p role="status">{error}</p>}
+      {!error && !map && <p role="status">読み込み中…</p>}
+      {map && <MapDrawing key={map.source} {...map} />}
+      {map?.source === 'osm' && (
+        <p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
+      )}
     </section>
   );
 }
 
-function MapDrawing({ junctions, roads }) {
+function MapDrawing({ source, junctions, roads }) {
   if (junctions.length === 0) return <p>交差点データがありません。</p>;
 
   const xs = junctions.map(({ x }) => x);
@@ -50,31 +63,33 @@ function MapDrawing({ junctions, roads }) {
   const positions = new Map(junctions.map(({ id, x, y }) => [
     id, { x: left + (x - minX) * scale, y: top + (maxY - y) * scale },
   ]));
+  const paths = { local: [], arterial: [] };
+  for (const road of roads) {
+    const start = positions.get(road.start_id);
+    const end = positions.get(road.end_id);
+    const kind = road.road_kind === 'arterial' ? 'arterial' : 'local';
+    paths[kind].push(`M${start.x} ${start.y}L${end.x} ${end.y}`);
+  }
 
   return (
-    <svg className="road-map" viewBox={`0 0 ${width} ${height}`} role="img"
-      aria-label={`交差点${junctions.length}か所、道路${roads.length}本`}>
-      {roads.map(({ id, start_id, end_id, length_m }) => {
-        const start = positions.get(start_id);
-        const end = positions.get(end_id);
+    <MapViewport width={width} height={height}
+      label={source === 'osm' ? '日本大学文理学部周辺の道路' : '仮想道路'}>
+      {(zoom) => {
+        const local = paths.local.join('');
+        const arterial = paths.arterial.join('');
         return (
-          <g key={id}>
-            <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} />
-            <text x={(start.x + end.x) / 2} y={(start.y + end.y) / 2 + 24}>
-              {Math.round(length_m)} m
-            </text>
-          </g>
+          <>
+            <path className="road-local-outline" d={local} />
+            <path className="road-arterial-outline" d={arterial} />
+            <path className="road-local" d={local} />
+            <path className="road-arterial" d={arterial} />
+            {zoom >= 2 && source === 'demo' && junctions.map(({ id }) => {
+              const { x, y } = positions.get(id);
+              return <circle key={id} cx={x} cy={y} r={2 / zoom} />;
+            })}
+          </>
         );
-      })}
-      {junctions.map(({ id, code }) => {
-        const { x, y } = positions.get(id);
-        return (
-          <g key={id}>
-            <circle cx={x} cy={y} r={7} />
-            <text x={x} y={y - 14}>{code}</text>
-          </g>
-        );
-      })}
-    </svg>
+      }}
+    </MapViewport>
   );
 }
