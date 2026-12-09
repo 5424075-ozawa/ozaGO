@@ -24,6 +24,8 @@ docker compose exec -T db psql -X -U ozago -d ozago < db/10_vehicles.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/11_users_and_assignments.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/12_fare_rules.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/13_dispatch.sql
+docker compose exec -T db psql -X -U ozago -d ozago < db/14_trips.sql
+docker compose exec -T db psql -X -U ozago -d ozago < db/15_fares.sql
 ```
 
 別々のターミナルで `npm run dev:api` と `npm run dev` を実行します。ブラウザで [http://127.0.0.1:5173](http://127.0.0.1:5173) を開き、ホームで利用者を選びます。地図用APIもこの選択で開始したセッションを使います。
@@ -32,7 +34,7 @@ docker compose exec -T db psql -X -U ozago -d ozago < db/13_dispatch.sql
 
 乗客画面では、地図の道路上で乗車地点と目的地を選ぶと、ルート・走行距離・概算運賃を確認できます。初期料金は基本400円＋200円/kmです。
 
-配車通知を試すには、別のブラウザプロファイルやシークレットウィンドウでドライバーとして入り、担当車両を空車に切り替えます。乗客画面でその車両の近くを乗車地点に指定して配車を依頼すると、ドライバー画面に10秒間のオファーが届きます。この段階では回答操作は無効で、期限切れになると予約が解除されます。
+配車を試すには、別のブラウザプロファイルやシークレットウィンドウでドライバーとして入り、担当車両を空車に切り替えます。乗客画面でその車両の近くを乗車地点に指定して配車を依頼すると、ドライバー画面に10秒間のオファーが届きます。承諾すると、車両が迎車経路を走って乗車地点に停車します。ドライバー画面で「乗車を確定」を押すと、目的地まで走って停車します。乗客と担当ドライバーの両画面で進行状況と走行経路を確認できます。目的地で「降車を確定」を押すと、実車距離から運賃を確定し、車両は空車に戻ります。
 
 地図はホイール・ピンチ・画面の拡大縮小ボタンで拡大縮小できます。拡大後はドラッグで移動し、「全体表示」で元に戻せます。
 

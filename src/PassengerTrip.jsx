@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import RoadMap from './RoadMap.jsx';
 import { useDispatchStatus } from './useDispatchStatus.js';
+import { tripStatus } from './trip-status.js';
 
 const distanceFormat = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
 const fareFormat = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' });
@@ -137,10 +138,20 @@ export default function PassengerTrip() {
             {sending ? '送信中…' : '配車を依頼'}
           </button>
         )}
-        {hasActiveRequest && <p role="status">ドライバーの応答を待っています。</p>}
+        {['searching', 'offering'].includes(currentRequest?.state) && (
+          <p role="status">ドライバーの応答を待っています。</p>
+        )}
+        {currentRequest?.state === 'assigned' && (
+          <p role="status">配車確定 · 車両 {currentRequest.vehicleCode} · {tripStatus[currentRequest.tripState]}</p>
+        )}
+        {currentRequest?.state === 'completed' && (
+          <p role="status">運行完了 · 確定運賃 {fareFormat.format(currentRequest.fareYen)}</p>
+        )}
         {currentRequest?.state === 'failed' && <p role="status">配車が成立しませんでした。</p>}
       </section>
-      <RoadMap trip={{ ...trip, segments: estimate?.segments }} onRoadPick={pickRoad} />
+      <RoadMap trip={currentRequest?.state === 'assigned'
+        ? currentRequest
+        : { ...trip, segments: estimate?.segments }} onRoadPick={pickRoad} />
     </>
   );
 }

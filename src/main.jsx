@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import DatabaseHealth from './DatabaseHealth.jsx';
 import DriverOffer from './DriverOffer.jsx';
 import PassengerTrip from './PassengerTrip.jsx';
+import { useDispatchStatus } from './useDispatchStatus.js';
 import RoadMap from './RoadMap.jsx';
 import './style.css';
 
@@ -88,19 +89,10 @@ function Home({ onLogin }) {
 }
 
 function DriverVehicle() {
-  const [vehicle, setVehicle] = useState(undefined);
+  const { status, error: pollError, setStatus } = useDispatchStatus('/api/driver/vehicle');
+  const vehicle = status?.vehicle;
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    request('/api/driver/vehicle', { signal: controller.signal })
-      .then(({ vehicle }) => setVehicle(vehicle))
-      .catch(() => {
-        if (!controller.signal.aborted) setError('担当車両を取得できませんでした。');
-      });
-    return () => controller.abort();
-  }, []);
 
   async function changeState() {
     setPending(true);
@@ -112,7 +104,7 @@ function DriverVehicle() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ state }),
       });
-      setVehicle(result.vehicle);
+      setStatus(result);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -124,7 +116,8 @@ function DriverVehicle() {
     <section aria-labelledby="assigned-vehicle">
       <h2 id="assigned-vehicle">担当車両</h2>
       {error && <p role="alert">{error}</p>}
-      {!error && vehicle === undefined && <p role="status">読み込み中…</p>}
+      {pollError && <p role="alert">担当車両を取得できませんでした。</p>}
+      {!error && !pollError && vehicle === undefined && <p role="status">読み込み中…</p>}
       {vehicle === null && <p>担当車両がありません。</p>}
       {vehicle && (
         <>
@@ -137,6 +130,17 @@ function DriverVehicle() {
         </>
       )}
     </section>
+  );
+}
+
+function DriverWorkspace() {
+  const dispatch = useDispatchStatus('/api/driver/offer');
+  return (
+    <>
+      <DriverVehicle />
+      <DriverOffer dispatch={dispatch} />
+      <RoadMap trip={dispatch.status?.assignment} />
+    </>
   );
 }
 
@@ -178,11 +182,10 @@ function App() {
         <button type="button" className="secondary-button" onClick={logout}>ログアウト</button>
       </header>
       {error && <p role="alert">{error}</p>}
-      {user.role === 'driver' && <DriverVehicle />}
-      {user.role === 'driver' && <DriverOffer />}
-      {user.role === 'passenger'
-        ? <PassengerTrip />
-        : <RoadMap showFleetSummary={user.role === 'management'} />}
+      {user.role === 'driver' && <DriverWorkspace />}
+      {user.role === 'passenger' && <PassengerTrip />}
+      {['management', 'developer'].includes(user.role)
+        && <RoadMap showFleetSummary={user.role === 'management'} />}
       {user.role === 'developer' && <DatabaseHealth />}
     </main>
   );

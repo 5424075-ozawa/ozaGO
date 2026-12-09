@@ -1,4 +1,6 @@
 import { expireOffers, lockDispatchWrites } from './dispatch.js';
+import { moveTrips } from './trip-motion.js';
+import { loadRoadGraph } from './trip-estimate.js';
 
 const speedMetersPerSecond = 30 / 3.6;
 const demoTimeScale = 8;
@@ -58,7 +60,8 @@ async function moveDemoVehicles(pool) {
     await client.query('BEGIN');
     const { rows: [ready] } = await client.query(
       `SELECT to_regclass('ozago.vehicle_positions') IS NOT NULL AS positions,
-              to_regclass('ozago.dispatch_offers') IS NOT NULL AS dispatch`,
+              to_regclass('ozago.dispatch_offers') IS NOT NULL AS dispatch,
+              to_regclass('ozago.trips') IS NOT NULL AS trips`,
     );
     if (!ready.positions) {
       await client.query('COMMIT');
@@ -79,12 +82,28 @@ async function moveDemoVehicles(pool) {
       FOR UPDATE OF p SKIP LOCKED
     `);
 
-    if (vehicles.length) {
-      const { rows: roads } = await client.query(`
-        SELECT id, start_id, end_id, length_m
-        FROM ozago.road_geometry
-        WHERE retired_at IS NULL AND length_m > 0
-      `);
+    const trips = ready.trips ? (await client.query(`
+      SELECT t.id, t.state, t.pickup_segments, t.occupied_segments,
+             t.pickup_m::double precision, t.occupied_m::double precision,
+             p.vehicle_id, p.direction,
+             r.pickup_road_id, r.pickup_position::double precision,
+             r.destination_road_id, r.destination_position::double precision,
+             s.speed_kmh::double precision, s.time_factor::double precision,
+             s.virtual_at + (clock_timestamp() - s.started_at) * s.time_factor::double precision AS current_virtual_at,
+             LEAST(1, GREATEST(0, EXTRACT(epoch FROM clock_timestamp() - p.updated_at)))::double precision AS seconds
+      FROM ozago.trips AS t
+      JOIN ozago.dispatch_offers AS o ON o.id = t.offer_id AND o.state = 'accepted'
+      JOIN ozago.vehicle_positions AS p ON p.vehicle_id = o.vehicle_id
+      JOIN ozago.ride_requests AS r ON r.id = o.request_id AND r.state = 'assigned'
+      JOIN ozago.simulation_runs AS s ON s.id = r.run_id AND s.state IN ('running', 'draining')
+      WHERE (t.state = 'pickup' AND p.state = 'pickup') OR (t.state = 'occupied' AND p.state = 'occupied')
+      ORDER BY p.vehicle_id
+      FOR UPDATE OF t, p SKIP LOCKED
+    `)).rows : [];
+
+    if (vehicles.length || trips.length) {
+      const roads = await loadRoadGraph(client);
+      await moveTrips(client, roads, trips);
       for (const vehicle of vehicles) {
         const distance = vehicle.seconds * demoTimeScale * speedMetersPerSecond;
         const next = advanceVehicle(vehicle, roads, distance);

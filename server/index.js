@@ -4,6 +4,7 @@ import { startDemoVehicles } from './vehicle-motion.js';
 import { createAccounts } from './accounts.js';
 import { tripEstimate } from './trip-estimate.js';
 import { registerDispatchRoutes } from './dispatch.js';
+import { registerTripActions } from './trip-actions.js';
 
 const app = express();
 const pool = new pg.Pool({
@@ -21,17 +22,26 @@ const { router: accounts, requireAccount } = createAccounts(pool);
 app.use('/api', accounts);
 app.post('/api/trip-estimate', requireAccount, tripEstimate(pool));
 registerDispatchRoutes(app, pool, requireAccount);
+registerTripActions(app, pool, requireAccount);
 
 async function readVehicles(user) {
   const { rows } = await pool.query(`
-    SELECT v.id, CASE WHEN $1::text <> 'passenger' THEN v.code END AS code,
+    SELECT v.id, CASE WHEN $1::text <> 'passenger' OR ride.assigned THEN v.code END AS code,
            p.road_id, p.position::double precision AS position,
            p.direction, p.state, ST_X(p.point) AS x, ST_Y(p.point) AS y
     FROM ozago.vehicle_positions AS p
     JOIN ozago.vehicles AS v ON v.id = p.vehicle_id
     JOIN ozago.roads AS r ON r.id = p.road_id
+    LEFT JOIN LATERAL (
+      SELECT true AS assigned
+      FROM ozago.dispatch_offers AS o
+      JOIN ozago.ride_requests AS request ON request.id = o.request_id
+      WHERE $1::text = 'passenger' AND o.vehicle_id = v.id AND o.state = 'accepted'
+        AND request.passenger_id = $2 AND request.state = 'assigned'
+      LIMIT 1
+    ) AS ride ON true
     WHERE v.enabled AND r.retired_at IS NULL
-        AND ($1::text <> 'passenger' OR p.state IN ('offline', 'available'))
+        AND ($1::text <> 'passenger' OR p.state IN ('offline', 'available') OR ride.assigned)
         AND ($1::text <> 'driver' OR EXISTS (
           SELECT 1 FROM ozago.driver_assignments AS a
           WHERE a.vehicle_id = v.id AND a.driver_id = $2 AND a.ended_at IS NULL
