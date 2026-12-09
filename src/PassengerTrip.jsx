@@ -103,55 +103,57 @@ export default function PassengerTrip() {
   }
 
   return (
-    <>
-      <section aria-labelledby="trip-heading">
-        <h2 id="trip-heading">ルートと運賃</h2>
-        <div className="trip-controls">
-          <button type="button" disabled={sending || hasActiveRequest}
-            aria-pressed={selecting === 'pickup'} onClick={() => setSelecting('pickup')}>
-            {trip.pickup ? '乗車地点を選び直す' : '乗車地点を選ぶ'}
-          </button>
-          <button type="button" disabled={sending || hasActiveRequest}
-            aria-pressed={selecting === 'destination'} onClick={() => setSelecting('destination')}>
-            {trip.destination ? '目的地を選び直す' : '目的地を選ぶ'}
-          </button>
-          <button type="button" className="secondary-button"
-            disabled={sending || hasActiveRequest || (!trip.pickup && !trip.destination)}
-            onClick={reset}>リセット</button>
-        </div>
-        <p>道路をクリックして{selecting === 'pickup' ? '乗車地点' : '目的地'}を指定してください。</p>
-        {pickError && <p role="status">{pickError}</p>}
-        {estimateError && <p role="alert">{estimateError}</p>}
-        {submitError && <p role="alert">{submitError}</p>}
-        {!estimate && !estimateError && trip.pickup && trip.destination && <p role="status">計算中…</p>}
-        {estimate && (
-          <dl aria-live="polite">
-            <dt>走行距離</dt>
-            <dd>{estimate.distanceMeters < 1000
-              ? `${distanceFormat.format(estimate.distanceMeters)} m`
-              : `${distanceFormat.format(estimate.distanceMeters / 1000)} km`}</dd>
-            <dt>概算運賃</dt><dd>{fareFormat.format(estimate.fareYen)}</dd>
-          </dl>
-        )}
-        {estimate && (
-          <button type="button" disabled={sending || hasActiveRequest} onClick={submitRequest}>
-            {sending ? '送信中…' : '配車を依頼'}
-          </button>
-        )}
-        {['searching', 'offering'].includes(currentRequest?.state) && (
-          <p role="status">ドライバーの応答を待っています。</p>
-        )}
-        {currentRequest?.state === 'assigned' && (
-          <p role="status">配車確定 · 車両 {currentRequest.vehicleCode} · {tripStatus[currentRequest.tripState]}</p>
-        )}
-        {currentRequest?.state === 'completed' && (
-          <p role="status">運行完了 · 確定運賃 {fareFormat.format(currentRequest.fareYen)}</p>
-        )}
-        {currentRequest?.state === 'failed' && <p role="status">配車が成立しませんでした。</p>}
-      </section>
+    <div className="workspace-layout">
+      <aside className="workspace-sidebar" aria-label="配車の操作">
+        <section className="workspace-panel" aria-labelledby="trip-heading">
+          <h2 id="trip-heading">ルートと運賃</h2>
+          <div className="trip-controls">
+            <button type="button" disabled={sending || hasActiveRequest}
+              aria-pressed={selecting === 'pickup'} onClick={() => setSelecting('pickup')}>
+              {trip.pickup ? '乗車地点を選び直す' : '乗車地点を選ぶ'}
+            </button>
+            <button type="button" disabled={sending || hasActiveRequest}
+              aria-pressed={selecting === 'destination'} onClick={() => setSelecting('destination')}>
+              {trip.destination ? '目的地を選び直す' : '目的地を選ぶ'}
+            </button>
+            <button type="button" className="secondary-button"
+              disabled={sending || hasActiveRequest || (!trip.pickup && !trip.destination)}
+              onClick={reset}>リセット</button>
+          </div>
+          <p className="panel-hint">道路をクリックして{selecting === 'pickup' ? '乗車地点' : '目的地'}を指定してください。</p>
+          {pickError && <p role="status">{pickError}</p>}
+          {estimateError && <p role="alert">{estimateError}</p>}
+          {submitError && <p role="alert">{submitError}</p>}
+          {!estimate && !estimateError && trip.pickup && trip.destination && <p role="status">計算中…</p>}
+          {estimate && (
+            <dl className="estimate-grid" aria-live="polite">
+              <dt>走行距離</dt>
+              <dd>{estimate.distanceMeters < 1000
+                ? `${distanceFormat.format(estimate.distanceMeters)} m`
+                : `${distanceFormat.format(estimate.distanceMeters / 1000)} km`}</dd>
+              <dt>概算運賃</dt><dd>{fareFormat.format(estimate.fareYen)}</dd>
+            </dl>
+          )}
+          {estimate && (
+            <button type="button" className="primary-action" disabled={sending || hasActiveRequest} onClick={submitRequest}>
+              {sending ? '送信中…' : '配車を依頼'}
+            </button>
+          )}
+          {['searching', 'offering'].includes(currentRequest?.state) && (
+            <p role="status">ドライバーの応答を待っています。</p>
+          )}
+          {currentRequest?.state === 'assigned' && (
+            <p role="status">配車確定 · 車両 {currentRequest.vehicleCode} · {tripStatus[currentRequest.tripState]}</p>
+          )}
+          {currentRequest?.state === 'completed' && (
+            <p role="status">運行完了 · 確定運賃 {fareFormat.format(currentRequest.fareYen)}</p>
+          )}
+          {currentRequest?.state === 'failed' && <p role="status">配車が成立しませんでした。</p>}
+        </section>
+      </aside>
       <RoadMap trip={currentRequest?.state === 'assigned'
         ? currentRequest
         : { ...trip, segments: estimate?.segments }} onRoadPick={pickRoad} />
-    </>
+    </div>
   );
 }

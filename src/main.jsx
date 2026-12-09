@@ -4,6 +4,7 @@ import DatabaseHealth from './DatabaseHealth.jsx';
 import DriverOffer from './DriverOffer.jsx';
 import PassengerTrip from './PassengerTrip.jsx';
 import { useDispatchStatus } from './useDispatchStatus.js';
+import { taxiSigns } from './taxi-sign.js';
 import RoadMap from './RoadMap.jsx';
 import './style.css';
 
@@ -12,13 +13,6 @@ const roles = {
   driver: 'ドライバー',
   management: '運行管理者',
   developer: '開発者',
-};
-
-const vehicleStates = {
-  offline: '回送',
-  available: '空車',
-  pickup: '迎車中',
-  occupied: '乗車中',
 };
 
 async function request(path, options) {
@@ -63,8 +57,10 @@ function Home({ onLogin }) {
 
   return (
     <main className="app-home">
-      <h1>ozaGO</h1>
-      <h2>利用者を選択</h2>
+      <header className="home-header">
+        <span className="app-name">ozaGO</span>
+        <h1>利用者を選択</h1>
+      </header>
       {error && <p role="alert">{error}</p>}
       {!error && !accounts && <p role="status">読み込み中…</p>}
       {accounts?.length === 0 && <p>利用できるアカウントがありません。</p>}
@@ -74,10 +70,10 @@ function Home({ onLogin }) {
           if (!options?.length) return null;
           return (
             <section key={role} className="role-card">
-              <h3>{title}</h3>
+              <h2>{title}</h2>
               {options.map(({ code, name }) => (
                 <button key={code} type="button" disabled={pending} onClick={() => login(code)}>
-                  <span>{name}</span><span>{code}</span>
+                  <span>{name}</span><span className="account-code">{code}</span>
                 </button>
               ))}
             </section>
@@ -113,7 +109,7 @@ function DriverVehicle() {
   }
 
   return (
-    <section aria-labelledby="assigned-vehicle">
+    <section className="workspace-panel" aria-labelledby="assigned-vehicle">
       <h2 id="assigned-vehicle">担当車両</h2>
       {error && <p role="alert">{error}</p>}
       {pollError && <p role="alert">担当車両を取得できませんでした。</p>}
@@ -121,7 +117,11 @@ function DriverVehicle() {
       {vehicle === null && <p>担当車両がありません。</p>}
       {vehicle && (
         <>
-          <p role="status"><strong>{vehicle.code}</strong> · {vehicleStates[vehicle.state]}</p>
+          <div className="vehicle-identity" role="status">
+            <strong>{vehicle.code}</strong>
+            <span className={vehicle.state === 'occupied' ? 'vehicle-in-service' : 'taxi-sign'}
+              data-state={vehicle.state}>{taxiSigns[vehicle.state]}</span>
+          </div>
           {['offline', 'available'].includes(vehicle.state) && (
             <button type="button" disabled={pending} onClick={changeState}>
               {vehicle.state === 'available' ? '回送に切り替える' : '空車に切り替える'}
@@ -136,11 +136,13 @@ function DriverVehicle() {
 function DriverWorkspace() {
   const dispatch = useDispatchStatus('/api/driver/offer');
   return (
-    <>
-      <DriverVehicle />
-      <DriverOffer dispatch={dispatch} />
+    <div className="workspace-layout">
+      <aside className="workspace-sidebar" aria-label="ドライバーの操作">
+        <DriverVehicle />
+        <DriverOffer dispatch={dispatch} />
+      </aside>
       <RoadMap trip={dispatch.status?.assignment} />
-    </>
+    </div>
   );
 }
 
@@ -177,16 +179,22 @@ function App() {
         <div>
           <p className="app-name">ozaGO</p>
           <h1>{roles[user.role]}</h1>
-          <p>{user.name} · {user.code}</p>
         </div>
-        <button type="button" className="secondary-button" onClick={logout}>ログアウト</button>
+        <div className="workspace-account">
+          <span>{user.name} <code>{user.code}</code></span>
+          <button type="button" className="secondary-button" onClick={logout}>ログアウト</button>
+        </div>
       </header>
       {error && <p role="alert">{error}</p>}
       {user.role === 'driver' && <DriverWorkspace />}
       {user.role === 'passenger' && <PassengerTrip />}
-      {['management', 'developer'].includes(user.role)
-        && <RoadMap showFleetSummary={user.role === 'management'} />}
-      {user.role === 'developer' && <DatabaseHealth />}
+      {user.role === 'management' && <RoadMap showFleetSummary />}
+      {user.role === 'developer' && (
+        <div className="workspace-layout">
+          <aside className="workspace-sidebar" aria-label="接続情報"><DatabaseHealth /></aside>
+          <RoadMap />
+        </div>
+      )}
     </main>
   );
 }

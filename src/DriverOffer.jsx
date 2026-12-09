@@ -50,7 +50,7 @@ export default function DriverOffer({ dispatch }) {
   }
 
   return (
-    <section aria-labelledby="driver-offer-heading">
+    <section className="workspace-panel" aria-labelledby="driver-offer-heading">
       <h2 id="driver-offer-heading">配車オファー</h2>
       {!status && !error && <p role="status">確認中…</p>}
       {error && <p role="status">配車オファーを確認できませんでした。</p>}
@@ -74,10 +74,13 @@ export default function DriverOffer({ dispatch }) {
       )}
       {offer && (
         <>
-          <p role="status">新しいオファー · 残り {Math.max(0, Math.ceil(offer.remainingMs / 1000))} 秒</p>
+          <div className="offer-countdown" role="status">
+            <span>新しいオファー</span>
+            <strong>残り {Math.max(0, Math.ceil(offer.remainingMs / 1000))} 秒</strong>
+          </div>
           <div className="trip-controls">
             <button type="button" disabled={pending} onClick={() => answerOffer('accepted')}>承諾</button>
-            <button type="button" disabled={pending} onClick={() => answerOffer('rejected')}>拒否</button>
+            <button type="button" className="secondary-button" disabled={pending} onClick={() => answerOffer('rejected')}>拒否</button>
           </div>
         </>
       )}

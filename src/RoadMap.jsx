@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import MapViewport from './MapViewport.jsx';
+import { taxiSigns } from './taxi-sign.js';
 
 const width = 960;
 const height = 560;
@@ -59,15 +60,31 @@ export default function RoadMap({ showFleetSummary = false, trip, onRoadPick }) 
   }, [mapReady]);
 
   return (
-    <section aria-labelledby="map-heading">
-      <h2 id="map-heading">道路地図</h2>
-      {showFleetSummary && map && (
-        <p>表示中 {map.vehicles.length}台 · 空車 {map.vehicles.filter(({ state }) => state === 'available').length}台</p>
-      )}
+    <section className="map-panel" aria-labelledby="map-heading">
+      <div className="map-panel-header">
+        <h2 id="map-heading">道路地図</h2>
+        {showFleetSummary && map && (
+          <div className="fleet-summary">
+            <span>表示中 <strong>{map.vehicles.length}台</strong></span>
+            <span>空車 <strong>{map.vehicles.filter(({ state }) => state === 'available').length}台</strong></span>
+          </div>
+        )}
+      </div>
       {error && <p role="status">{error}</p>}
       {vehicleError && <p role="status">車両位置の更新を待っています。</p>}
       {!error && !map && <p role="status">読み込み中…</p>}
       {map && <MapDrawing {...map} trip={trip} onRoadPick={onRoadPick} />}
+      {map && (
+        <ul className="map-legend" aria-label="地図の凡例">
+          <li><span className="legend-arterial" />幹線道路</li>
+          <li><span className="legend-local" />生活道路</li>
+          {trip?.segments?.length > 0 && <li><span className="legend-route" />走行ルート</li>}
+          {['available', 'pickup', 'offline'].map((state) => (
+            <li key={state}><span className="taxi-sign" data-state={state}>{taxiSigns[state]}</span></li>
+          ))}
+          <li><span className="legend-sign-off" />実車（消灯）</li>
+        </ul>
+      )}
     </section>
   );
 }
@@ -169,12 +186,16 @@ function MapDrawing({ junctions, roads, vehicles = [], trip, onRoadPick }) {
             const y = view.y + vehicle.y * view.scale;
             return (
               <g className="map-vehicle" data-state={vehicle.state} key={vehicle.id} transform={`translate(${x} ${y})`}>
-                <title>{vehicle.code ?? (vehicle.state === 'available' ? '空車' : '回送車')}</title>
-                <circle className="vehicle-status-dot" cx={19 * iconScale} cy={-9} r="4" />
+                <title>{[vehicle.code, taxiSigns[vehicle.state]].filter(Boolean).join(' · ')}</title>
                 <image href={`${import.meta.env.BASE_URL}icons/car-top-view.svg`}
                   x="-9" y="-16" width="18" height="32"
                   transform={`rotate(${vehicle.heading}) scale(${iconScale})`} />
-                {vehicle.code && <text x={21 * iconScale} y="4">{vehicle.code}</text>}
+                <g className="taxi-sign" data-state={vehicle.state}
+                  transform={`translate(${17 * iconScale} -10)`}>
+                  <rect width="32" height="16" rx="3" />
+                  {vehicle.state !== 'occupied' && <text x="16" y="12" textAnchor="middle">{taxiSigns[vehicle.state]}</text>}
+                </g>
+                {vehicle.code && <text x={19 * iconScale} y="18">{vehicle.code}</text>}
               </g>
             );
           })}
