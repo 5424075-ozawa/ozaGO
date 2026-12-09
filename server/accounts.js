@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import express from 'express';
+import { lockDispatchWrites } from './dispatch.js';
 
 const cookieName = 'ozago_session';
 const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/api' };
@@ -105,16 +106,36 @@ export function createAccounts(pool) {
       return response.status(400).json({ message: '回送または空車を指定してください。' });
     }
 
-    const { rows: [vehicle] } = await pool.query(`
-      UPDATE ozago.vehicle_positions AS p
-      SET state = $1
-      FROM ozago.driver_assignments AS a, ozago.vehicles AS v, ozago.users AS u
-      WHERE a.driver_id = $2 AND a.ended_at IS NULL
-        AND u.id = a.driver_id AND u.enabled AND u.role = 'driver'
-        AND p.vehicle_id = a.vehicle_id AND v.id = p.vehicle_id AND v.enabled
-        AND p.state IN ('offline', 'available')
-      RETURNING v.code, p.state
-    `, [state, response.locals.user.id]);
+    const client = await pool.connect();
+    let vehicle;
+    try {
+      await client.query('BEGIN');
+      const { rows: [dispatch] } = await client.query(
+        "SELECT to_regclass('ozago.dispatch_offers') IS NOT NULL AS ready",
+      );
+      if (dispatch.ready) await lockDispatchWrites(client);
+      const { rows: [updated] } = await client.query(`
+        UPDATE ozago.vehicle_positions AS p
+        SET state = $1
+        FROM ozago.driver_assignments AS a, ozago.vehicles AS v, ozago.users AS u
+        WHERE a.driver_id = $2 AND a.ended_at IS NULL
+          AND u.id = a.driver_id AND u.enabled AND u.role = 'driver'
+          AND p.vehicle_id = a.vehicle_id AND v.id = p.vehicle_id AND v.enabled
+          AND p.state IN ('offline', 'available')
+          ${dispatch.ready ? `AND NOT EXISTS (
+            SELECT 1 FROM ozago.dispatch_offers AS o
+            WHERE o.vehicle_id = v.id AND o.state = 'pending' AND o.expires_at > clock_timestamp()
+          )` : ''}
+        RETURNING v.code, p.state
+      `, [state, response.locals.user.id]);
+      vehicle = updated;
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
     if (!vehicle) {
       return response.status(409).json({ message: '現在の担当車両は状態を切り替えられません。' });
     }

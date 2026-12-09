@@ -1,3 +1,5 @@
+import { expireOffers, lockDispatchWrites } from './dispatch.js';
+
 const speedMetersPerSecond = 30 / 3.6;
 const demoTimeScale = 8;
 const tickMilliseconds = 500;
@@ -55,11 +57,16 @@ async function moveDemoVehicles(pool) {
   try {
     await client.query('BEGIN');
     const { rows: [ready] } = await client.query(
-      "SELECT to_regclass('ozago.vehicle_positions') IS NOT NULL AS positions",
+      `SELECT to_regclass('ozago.vehicle_positions') IS NOT NULL AS positions,
+              to_regclass('ozago.dispatch_offers') IS NOT NULL AS dispatch`,
     );
     if (!ready.positions) {
       await client.query('COMMIT');
       return;
+    }
+    if (ready.dispatch) {
+      await lockDispatchWrites(client);
+      await expireOffers(client);
     }
 
     const { rows: vehicles } = await client.query(`

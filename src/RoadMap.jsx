@@ -31,7 +31,7 @@ export default function RoadMap({ showFleetSummary = false, trip, onRoadPick }) 
   }, []);
 
   useEffect(() => {
-    if (!mapReady || onRoadPick) return;
+    if (!mapReady) return;
     const controller = new AbortController();
     let timer;
 
@@ -56,7 +56,7 @@ export default function RoadMap({ showFleetSummary = false, trip, onRoadPick }) 
       controller.abort();
       clearTimeout(timer);
     };
-  }, [mapReady, onRoadPick]);
+  }, [mapReady]);
 
   return (
     <section aria-labelledby="map-heading">
@@ -169,12 +169,12 @@ function MapDrawing({ junctions, roads, vehicles = [], trip, onRoadPick }) {
             const y = view.y + vehicle.y * view.scale;
             return (
               <g className="map-vehicle" data-state={vehicle.state} key={vehicle.id} transform={`translate(${x} ${y})`}>
-                <title>{vehicle.code}</title>
+                <title>{vehicle.code ?? (vehicle.state === 'available' ? '空車' : '回送車')}</title>
                 <circle className="vehicle-status-dot" cx={19 * iconScale} cy={-9} r="4" />
                 <image href={`${import.meta.env.BASE_URL}icons/car-top-view.svg`}
                   x="-9" y="-16" width="18" height="32"
                   transform={`rotate(${vehicle.heading}) scale(${iconScale})`} />
-                <text x={21 * iconScale} y="4">{vehicle.code}</text>
+                {vehicle.code && <text x={21 * iconScale} y="4">{vehicle.code}</text>}
               </g>
             );
           })}

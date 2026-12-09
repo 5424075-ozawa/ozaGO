@@ -1,11 +1,11 @@
-function normalizePoint(value) {
+export function normalizePoint(value) {
   if (!Number.isSafeInteger(value?.roadId) || !Number.isFinite(value.position)) return null;
   const steps = Math.round(value.position * 100);
   if (steps < 0 || steps > 100 || Math.abs(value.position - steps / 100) > 1e-9) return null;
   return { roadId: value.roadId, position: steps / 100 };
 }
 
-export function findTripRoute(roads, start, finish) {
+export function findTripRoute(roads, start, finish, direction) {
   const roadsById = new Map(roads.map((road) => [road.id, road]));
   const startRoad = roadsById.get(start.roadId);
   const finishRoad = roadsById.get(finish.roadId);
@@ -30,11 +30,13 @@ export function findTripRoute(roads, start, finish) {
 
   const origin = Symbol('origin');
   const destination = Symbol('destination');
-  add(origin, startRoad.start_id, startRoad, start.position, 0);
-  add(origin, startRoad.end_id, startRoad, start.position, 1);
+  if (direction !== 1 || start.position === 0) add(origin, startRoad.start_id, startRoad, start.position, 0);
+  if (direction !== -1 || start.position === 1) add(origin, startRoad.end_id, startRoad, start.position, 1);
   add(finishRoad.start_id, destination, finishRoad, 0, finish.position);
   add(finishRoad.end_id, destination, finishRoad, 1, finish.position);
-  if (start.roadId === finish.roadId) {
+  const onEndpoint = start.position === 0 || start.position === 1;
+  if (start.roadId === finish.roadId
+    && (!direction || onEndpoint || direction * (finish.position - start.position) >= 0)) {
     add(origin, destination, startRoad, start.position, finish.position);
   }
 
@@ -70,6 +72,25 @@ export function findTripRoute(roads, start, finish) {
   return null;
 }
 
+export async function loadRoadGraph(client) {
+  const { rows } = await client.query(`
+    SELECT id, start_id, end_id, length_m FROM ozago.road_geometry
+    WHERE retired_at IS NULL AND length_m > 0 ORDER BY id
+  `);
+  return rows;
+}
+
+export async function readCurrentFare(client, distanceMeters) {
+  const { rows: [fare] } = await client.query(`
+    SELECT id AS "fareRuleId",
+           round(base_yen + yen_per_km * $1::numeric / 1000)::integer AS "fareYen"
+    FROM ozago.fare_rules
+    WHERE effective_at <= clock_timestamp()
+    ORDER BY effective_at DESC LIMIT 1
+  `, [distanceMeters.toFixed(8)]);
+  return fare;
+}
+
 export function tripEstimate(pool) {
   return async (request, response) => {
     if (response.locals.user.role !== 'passenger') {
@@ -81,10 +102,7 @@ export function tripEstimate(pool) {
       return response.status(400).json({ message: '乗車地点と目的地を道路上から選んでください。' });
     }
 
-    const { rows: roads } = await pool.query(`
-      SELECT id, start_id, end_id, length_m FROM ozago.road_geometry
-      WHERE retired_at IS NULL AND length_m > 0 ORDER BY id
-    `);
+    const roads = await loadRoadGraph(pool);
     const route = findTripRoute(roads, pickup, destination);
     if (!route) {
       return response.status(422).json({ message: '選んだ地点をつなぐ道路がありません。' });
@@ -93,13 +111,7 @@ export function tripEstimate(pool) {
       return response.status(422).json({ message: '乗車地点と目的地は別の場所を選んでください。' });
     }
 
-    const { rows: [fare] } = await pool.query(`
-      SELECT id AS "fareRuleId",
-             round(base_yen + yen_per_km * $1::numeric / 1000)::integer AS "fareYen"
-      FROM ozago.fare_rules
-      WHERE effective_at <= CURRENT_TIMESTAMP
-      ORDER BY effective_at DESC LIMIT 1
-    `, [route.distanceMeters.toFixed(8)]);
+    const fare = await readCurrentFare(pool, route.distanceMeters);
     if (!fare) {
       return response.status(503).json({ message: '有効な料金設定がありません。' });
     }

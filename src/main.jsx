@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import DatabaseHealth from './DatabaseHealth.jsx';
+import DriverOffer from './DriverOffer.jsx';
 import PassengerTrip from './PassengerTrip.jsx';
 import RoadMap from './RoadMap.jsx';
 import './style.css';
@@ -178,6 +179,7 @@ function App() {
       </header>
       {error && <p role="alert">{error}</p>}
       {user.role === 'driver' && <DriverVehicle />}
+      {user.role === 'driver' && <DriverOffer />}
       {user.role === 'passenger'
         ? <PassengerTrip />
         : <RoadMap showFleetSummary={user.role === 'management'} />}

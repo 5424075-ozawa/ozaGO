@@ -3,6 +3,7 @@ import pg from 'pg';
 import { startDemoVehicles } from './vehicle-motion.js';
 import { createAccounts } from './accounts.js';
 import { tripEstimate } from './trip-estimate.js';
+import { registerDispatchRoutes } from './dispatch.js';
 
 const app = express();
 const pool = new pg.Pool({
@@ -19,17 +20,18 @@ pool.on('error', (error) => {
 const { router: accounts, requireAccount } = createAccounts(pool);
 app.use('/api', accounts);
 app.post('/api/trip-estimate', requireAccount, tripEstimate(pool));
+registerDispatchRoutes(app, pool, requireAccount);
 
 async function readVehicles(user) {
-  if (user.role === 'passenger') return [];
-
   const { rows } = await pool.query(`
-    SELECT v.id, v.code, p.road_id, p.position::double precision AS position,
+    SELECT v.id, CASE WHEN $1::text <> 'passenger' THEN v.code END AS code,
+           p.road_id, p.position::double precision AS position,
            p.direction, p.state, ST_X(p.point) AS x, ST_Y(p.point) AS y
     FROM ozago.vehicle_positions AS p
     JOIN ozago.vehicles AS v ON v.id = p.vehicle_id
     JOIN ozago.roads AS r ON r.id = p.road_id
     WHERE v.enabled AND r.retired_at IS NULL
+        AND ($1::text <> 'passenger' OR p.state IN ('offline', 'available'))
         AND ($1::text <> 'driver' OR EXISTS (
           SELECT 1 FROM ozago.driver_assignments AS a
           WHERE a.vehicle_id = v.id AND a.driver_id = $2 AND a.ended_at IS NULL

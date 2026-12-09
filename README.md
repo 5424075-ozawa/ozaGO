@@ -23,6 +23,7 @@ docker compose exec -T db psql -X -U ozago -d ozago < db/09_arterial_blocks.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/10_vehicles.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/11_users_and_assignments.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/12_fare_rules.sql
+docker compose exec -T db psql -X -U ozago -d ozago < db/13_dispatch.sql
 ```
 
 別々のターミナルで `npm run dev:api` と `npm run dev` を実行します。ブラウザで [http://127.0.0.1:5173](http://127.0.0.1:5173) を開き、ホームで利用者を選びます。地図用APIもこの選択で開始したセッションを使います。
@@ -30,6 +31,8 @@ docker compose exec -T db psql -X -U ozago -d ozago < db/12_fare_rules.sql
 ローカルデモの利用者は乗客 `P01`・`P02`、ドライバー `D01`・`D02`、運行管理者 `M01`、開発者 `DEV` です。D01はV01、D02はV02の空車／回送を切り替えられます。DBの接続状態は開発者画面で確認できます。
 
 乗客画面では、地図の道路上で乗車地点と目的地を選ぶと、ルート・走行距離・概算運賃を確認できます。初期料金は基本400円＋200円/kmです。
+
+配車通知を試すには、別のブラウザプロファイルやシークレットウィンドウでドライバーとして入り、担当車両を空車に切り替えます。乗客画面でその車両の近くを乗車地点に指定して配車を依頼すると、ドライバー画面に10秒間のオファーが届きます。この段階では回答操作は無効で、期限切れになると予約が解除されます。
 
 地図はホイール・ピンチ・画面の拡大縮小ボタンで拡大縮小できます。拡大後はドラッグで移動し、「全体表示」で元に戻せます。
 
