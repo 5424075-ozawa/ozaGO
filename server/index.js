@@ -1,6 +1,8 @@
 import express from 'express';
 import pg from 'pg';
 import { startDemoVehicles } from './vehicle-motion.js';
+import { createAccounts } from './accounts.js';
+import { tripEstimate } from './trip-estimate.js';
 
 const app = express();
 const pool = new pg.Pool({
@@ -14,11 +16,12 @@ pool.on('error', (error) => {
   console.error('PostgreSQL pool error:', error.code || error.name);
 });
 
-async function readVehicles() {
-  const { rows: [positionTable] } = await pool.query(
-    "SELECT to_regclass('ozago.vehicle_positions') IS NOT NULL AS ready",
-  );
-  if (!positionTable.ready) return [];
+const { router: accounts, requireAccount } = createAccounts(pool);
+app.use('/api', accounts);
+app.post('/api/trip-estimate', requireAccount, tripEstimate(pool));
+
+async function readVehicles(user) {
+  if (user.role === 'passenger') return [];
 
   const { rows } = await pool.query(`
     SELECT v.id, v.code, p.road_id, p.position::double precision AS position,
@@ -27,15 +30,19 @@ async function readVehicles() {
     JOIN ozago.vehicles AS v ON v.id = p.vehicle_id
     JOIN ozago.roads AS r ON r.id = p.road_id
     WHERE v.enabled AND r.retired_at IS NULL
+        AND ($1::text <> 'driver' OR EXISTS (
+          SELECT 1 FROM ozago.driver_assignments AS a
+          WHERE a.vehicle_id = v.id AND a.driver_id = $2 AND a.ended_at IS NULL
+        ))
     ORDER BY v.id
-  `);
+  `, [user.role, user.id]);
   return rows;
 }
 
-app.get('/api/vehicles', async (_request, response) => {
+app.get('/api/vehicles', requireAccount, async (_request, response) => {
   response.set('Cache-Control', 'no-store');
   try {
-    response.json({ vehicles: await readVehicles() });
+    response.json({ vehicles: await readVehicles(response.locals.user) });
   } catch (error) {
     console.error('Vehicle query failed:', error.code || error.name);
     response.status(503).json({ message: '車両位置を取得できませんでした。' });
@@ -55,7 +62,7 @@ app.get('/api/health', async (_request, response) => {
   }
 });
 
-app.get('/api/map', async (_request, response) => {
+app.get('/api/map', requireAccount, async (_request, response) => {
   response.set('Cache-Control', 'no-store');
   try {
     const { rows: [map] } = await pool.query(`
@@ -78,11 +85,19 @@ app.get('/api/map', async (_request, response) => {
            WHERE g.retired_at IS NULL
          ) AS r) AS roads
     `);
-    response.json({ ...map, vehicles: await readVehicles() });
+    response.json({ ...map, vehicles: await readVehicles(response.locals.user) });
   } catch (error) {
     console.error('Map query failed:', error.code || error.name);
     response.status(503).json({ message: '道路データを取得できませんでした。' });
   }
+});
+
+app.use('/api', (error, _request, response, _next) => {
+  if (error.status === 400 || error.status === 413) {
+    return response.status(error.status).json({ message: 'リクエストの形式を確認してください。' });
+  }
+  console.error('API request failed:', error.code || error.name);
+  response.status(503).json({ message: 'APIの処理に失敗しました。' });
 });
 
 const port = Number(process.env.API_PORT || 3001);

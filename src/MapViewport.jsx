@@ -12,7 +12,7 @@ function gesture(points) {
   };
 }
 
-export default function MapViewport({ width, height, label, children, overlay }) {
+export default function MapViewport({ width, height, label, children, overlay, onMapTap }) {
   const svg = useRef(null);
   const pointers = useRef(new Map());
   const dragStart = useRef(null);
@@ -74,6 +74,21 @@ export default function MapViewport({ width, height, label, children, overlay })
     if (!pointers.current.size) dragStart.current = null;
   }
 
+  function endPointer(event) {
+    const start = dragStart.current;
+    if (onMapTap && start && pointers.current.has(event.pointerId)
+      && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4) {
+      const point = svgPoint(event.currentTarget, event);
+      const matrix = event.currentTarget.getScreenCTM();
+      onMapTap({
+        x: (point.x - view.x) / view.scale,
+        y: (point.y - view.y) / view.scale,
+        tolerance: 14 / (matrix.a * view.scale),
+      });
+    }
+    endDrag(event);
+  }
+
   function zoom(factor) {
     const center = { x: width / 2, y: height / 2 };
     moveView(center, center, factor);
@@ -93,9 +108,10 @@ export default function MapViewport({ width, height, label, children, overlay })
 
   return (
     <div className="map-viewport">
-      <svg ref={svg} className="road-map" viewBox={`0 0 ${width} ${height}`}
+      <svg ref={svg} className={onMapTap ? 'road-map road-map-selectable' : 'road-map'}
+        viewBox={`0 0 ${width} ${height}`}
         role="img" aria-label={label} tabIndex={0} onKeyDown={onKeyDown}
-        onPointerDown={startDrag} onPointerMove={drag} onPointerUp={endDrag}
+        onPointerDown={startDrag} onPointerMove={drag} onPointerUp={endPointer}
         onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
           {children(view.scale)}
