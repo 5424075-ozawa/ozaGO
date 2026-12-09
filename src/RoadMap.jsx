@@ -8,14 +8,12 @@ const padding = 36;
 export default function RoadMap() {
   const [map, setMap] = useState(null);
   const [error, setError] = useState('');
-  const source = new URLSearchParams(window.location.search).get('source');
 
   useEffect(() => {
     const controller = new AbortController();
     setMap(null);
     setError('');
-    const path = source === 'osm' ? '/api/map?source=osm' : '/api/map';
-    fetch(path, { signal: controller.signal })
+    fetch('/api/map', { signal: controller.signal })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.message);
@@ -24,28 +22,23 @@ export default function RoadMap() {
       .then(setMap)
       .catch(() => {
         if (!controller.signal.aborted) {
-          setError(source === 'osm'
-            ? '日本大学文理学部周辺の道路を読み込めませんでした。OSMの取り込みとDB接続を確認してください。'
-            : '道路データを取得できませんでした。');
+          setError('道路データを取得できませんでした。');
         }
       });
     return () => controller.abort();
-  }, [source]);
+  }, []);
 
   return (
     <section aria-labelledby="map-heading">
       <h2 id="map-heading">道路地図</h2>
       {error && <p role="status">{error}</p>}
       {!error && !map && <p role="status">読み込み中…</p>}
-      {map && <MapDrawing key={map.source} {...map} />}
-      {map?.source === 'osm' && (
-        <p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
-      )}
+      {map && <MapDrawing {...map} />}
     </section>
   );
 }
 
-function MapDrawing({ source, junctions, roads }) {
+function MapDrawing({ junctions, roads }) {
   if (junctions.length === 0) return <p>交差点データがありません。</p>;
 
   const xs = junctions.map(({ x }) => x);
@@ -73,7 +66,7 @@ function MapDrawing({ source, junctions, roads }) {
 
   return (
     <MapViewport width={width} height={height}
-      label={source === 'osm' ? '日本大学文理学部周辺の道路' : '仮想道路'}>
+      label="仮想道路">
       {(zoom) => {
         const local = paths.local.join('');
         const arterial = paths.arterial.join('');
@@ -83,7 +76,7 @@ function MapDrawing({ source, junctions, roads }) {
             <path className="road-arterial-outline" d={arterial} />
             <path className="road-local" d={local} />
             <path className="road-arterial" d={arterial} />
-            {zoom >= 2 && source === 'demo' && junctions.map(({ id }) => {
+            {zoom >= 2 && junctions.map(({ id }) => {
               const { x, y } = positions.get(id);
               return <circle key={id} cx={x} cy={y} r={2 / zoom} />;
             })}

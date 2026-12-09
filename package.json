@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "dev:api": "node --watch --env-file-if-exists=.env server/index.js",
-    "build": "vite build",
-    "import:osm": "node --env-file-if-exists=.env scripts/import-osm.js"
+    "build": "vite build"
   },
   "engines": { "node": ">=22.12.0" },
   "dependencies": {

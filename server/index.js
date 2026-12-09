@@ -26,22 +26,9 @@ app.get('/api/health', async (_request, response) => {
   }
 });
 
-app.get('/api/map', async (request, response) => {
+app.get('/api/map', async (_request, response) => {
   response.set('Cache-Control', 'no-store');
   try {
-    if (request.query.source === 'osm') {
-      const { rows: [relation] } = await pool.query(
-        "SELECT to_regclass('ozago_osm.campus_map') IS NOT NULL AS imported",
-      );
-      if (relation.imported) {
-        const { rows: [campus] } = await pool.query(
-          "SELECT 'osm' AS source, junctions, roads FROM ozago_osm.campus_map WHERE id = 1",
-        );
-        if (campus) return response.json(campus);
-      }
-      return response.status(404).json({ message: 'OSM道路データが未登録です。' });
-    }
-
     const { rows: [map] } = await pool.query(`
       SELECT
         (SELECT COALESCE(json_agg(j ORDER BY j.id), '[]'::json)
@@ -62,7 +49,7 @@ app.get('/api/map', async (request, response) => {
            WHERE g.retired_at IS NULL
          ) AS r) AS roads
     `);
-    response.json({ source: 'demo', ...map });
+    response.json(map);
   } catch (error) {
     console.error('Map query failed:', error.code || error.name);
     response.status(503).json({ message: '道路データを取得できませんでした。' });
