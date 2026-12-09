@@ -12,7 +12,7 @@ function gesture(points) {
   };
 }
 
-export default function MapViewport({ width, height, label, children }) {
+export default function MapViewport({ width, height, label, children, overlay }) {
   const svg = useRef(null);
   const pointers = useRef(new Map());
   const [view, setView] = useState(initialView);
@@ -91,6 +91,7 @@ export default function MapViewport({ width, height, label, children }) {
         <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
           {children(view.scale)}
         </g>
+        <g className="map-overlay">{overlay(view)}</g>
       </svg>
       <div className="map-controls" role="group" aria-label="地図の表示操作">
         <button type="button" aria-label="拡大" disabled={view.scale >= 16} onClick={() => zoom(1.5)}>＋</button>

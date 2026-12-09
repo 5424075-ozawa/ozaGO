@@ -49,7 +49,21 @@ app.get('/api/map', async (_request, response) => {
            WHERE g.retired_at IS NULL
          ) AS r) AS roads
     `);
-    response.json(map);
+    const { rows: [positionTable] } = await pool.query(
+      "SELECT to_regclass('ozago.vehicle_positions') IS NOT NULL AS ready",
+    );
+    const vehicles = positionTable.ready
+      ? (await pool.query(`
+        SELECT v.id, v.code, p.road_id, p.position::double precision AS position,
+               p.direction, p.state, ST_X(p.point) AS x, ST_Y(p.point) AS y
+        FROM ozago.vehicle_positions AS p
+        JOIN ozago.vehicles AS v ON v.id = p.vehicle_id
+        JOIN ozago.roads AS r ON r.id = p.road_id
+        WHERE v.enabled AND r.retired_at IS NULL
+        ORDER BY v.id
+      `)).rows
+      : [];
+    response.json({ ...map, vehicles });
   } catch (error) {
     console.error('Map query failed:', error.code || error.name);
     response.status(503).json({ message: '道路データを取得できませんでした。' });

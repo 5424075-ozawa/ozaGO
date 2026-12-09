@@ -20,11 +20,14 @@ docker compose exec -T db psql -X -U ozago -d ozago < db/06_town_network.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/07_outer_districts.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/08_neighborhood_streets.sql
 docker compose exec -T db psql -X -U ozago -d ozago < db/09_arterial_blocks.sql
+docker compose exec -T db psql -X -U ozago -d ozago < db/10_vehicles.sql
 ```
 
 別々のターミナルで `npm run dev:api` と `npm run dev` を実行します。ブラウザで [http://127.0.0.1:5173](http://127.0.0.1:5173) を開き、データベース接続が「接続済み」と表示されることを確認します。
 
 地図はホイール・ピンチ・画面の拡大縮小ボタンで拡大縮小できます。拡大後はドラッグで移動し、「全体表示」で元に戻せます。
+
+デモ車両は中心街のA–BにV01、外周道路のRING-01–RING-02にV02を配置します。どちらも道路の開始位置から25%の位置です。
 
 既定のDB接続先は `127.0.0.1:55433`、APIポートは `3001` です。変更する場合は `.env.example` を `.env` にコピーし、`DATABASE_URL` または `API_PORT` を設定します。Compose側のDBポートを変える場合は `OZAGO_DB_PORT` も設定します。
 

@@ -38,7 +38,7 @@ export default function RoadMap() {
   );
 }
 
-function MapDrawing({ junctions, roads }) {
+function MapDrawing({ junctions, roads, vehicles = [] }) {
   if (junctions.length === 0) return <p>交差点データがありません。</p>;
 
   const xs = junctions.map(({ x }) => x);
@@ -53,9 +53,11 @@ function MapDrawing({ junctions, roads }) {
   );
   const left = (width - spanX * scale) / 2;
   const top = (height - spanY * scale) / 2;
-  const positions = new Map(junctions.map(({ id, x, y }) => [
-    id, { x: left + (x - minX) * scale, y: top + (maxY - y) * scale },
-  ]));
+  function project({ x, y }) {
+    return { x: left + (x - minX) * scale, y: top + (maxY - y) * scale };
+  }
+  const positions = new Map(junctions.map((junction) => [junction.id, project(junction)]));
+  const roadsById = new Map(roads.map((road) => [road.id, road]));
   const paths = { local: [], arterial: [] };
   for (const road of roads) {
     const start = positions.get(road.start_id);
@@ -64,14 +66,41 @@ function MapDrawing({ junctions, roads }) {
     paths[kind].push(`M${start.x} ${start.y}L${end.x} ${end.y}`);
   }
 
+  const markers = vehicles.flatMap((vehicle) => {
+    const road = roadsById.get(vehicle.road_id);
+    if (!road) return [];
+    const start = positions.get(road.start_id);
+    const end = positions.get(road.end_id);
+    const dx = (end.x - start.x) * vehicle.direction;
+    const dy = (end.y - start.y) * vehicle.direction;
+    const heading = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+    return [{ ...vehicle, ...project(vehicle), heading }];
+  });
+
   return (
     <MapViewport width={width} height={height}
-      label="仮想道路">
+      label={`仮想道路、車両${markers.length}台`}
+      overlay={(view) => {
+        const iconScale = view.scale ** 0.2;
+        return markers.map((vehicle) => {
+          const x = view.x + vehicle.x * view.scale;
+          const y = view.y + vehicle.y * view.scale;
+          return (
+            <g className="map-vehicle" key={vehicle.id} transform={`translate(${x} ${y})`}>
+              <title>{vehicle.code}</title>
+              <image href={`${import.meta.env.BASE_URL}icons/car-top-view.svg`}
+                x="-9" y="-16" width="18" height="32"
+                transform={`rotate(${vehicle.heading}) scale(${iconScale})`} />
+              <text x={21 * iconScale} y="4">{vehicle.code}</text>
+            </g>
+          );
+        });
+      }}>
       {(zoom) => {
         const local = paths.local.join('');
         const arterial = paths.arterial.join('');
         return (
-          <>
+          <g style={{ '--road-width-scale': zoom ** 0.6 }}>
             <path className="road-local-outline" d={local} />
             <path className="road-arterial-outline" d={arterial} />
             <path className="road-local" d={local} />
@@ -80,7 +109,7 @@ function MapDrawing({ junctions, roads }) {
               const { x, y } = positions.get(id);
               return <circle key={id} cx={x} cy={y} r={2 / zoom} />;
             })}
-          </>
+          </g>
         );
       }}
     </MapViewport>

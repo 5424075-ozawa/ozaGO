@@ -79,6 +79,11 @@ section + section {
   background: #eff5f1;
   cursor: grab;
   touch-action: none;
+  user-select: none;
+}
+
+.map-overlay {
+  pointer-events: none;
 }
 
 .road-map:active {
@@ -93,22 +98,22 @@ section + section {
 
 .road-local-outline {
   stroke: #94a4a0;
-  stroke-width: 3;
+  stroke-width: calc(3px * var(--road-width-scale, 1));
 }
 
 .road-local {
   stroke: #fff;
-  stroke-width: 1.6;
+  stroke-width: calc(1.8px * var(--road-width-scale, 1));
 }
 
 .road-arterial-outline {
   stroke: #b28b43;
-  stroke-width: 5;
+  stroke-width: calc(6px * var(--road-width-scale, 1));
 }
 
 .road-arterial {
   stroke: #ffe2a6;
-  stroke-width: 3.4;
+  stroke-width: calc(4.2px * var(--road-width-scale, 1));
 }
 
 .road-map circle {
@@ -116,4 +121,13 @@ section + section {
   stroke: #145649;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+}
+
+.map-vehicle text {
+  fill: #172f2a;
+  stroke: #fff;
+  stroke-width: 2;
+  paint-order: stroke;
+  font-size: 11px;
+  font-weight: 700;
 }
